@@ -1,4 +1,4 @@
-from src.boundary import MAYA, GUEST, TicketQuery, allowed_tools, read_ticket
+from src.boundary import MAYA, GUEST, BEN, TicketQuery, allowed_tools, read_ticket
 
 
 def main() -> None:

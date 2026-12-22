@@ -6,7 +6,7 @@ status the contract accepts, and which MCP tools each person can see.
 from dataclasses import dataclass
 from typing import Literal
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer, Context
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -47,7 +47,7 @@ PRIYA = Actor("priya", "PQR Ltd", frozenset({READ_TICKETS}))
 
 def may_read(actor: Actor) -> bool:
     """True only when the actor has the tickets:read grant."""
-    raise NotImplementedError
+    return READ_TICKETS in actor.grants
 
 
 def read_ticket(query: TicketQuery, actor: Actor) -> TicketView:
@@ -58,7 +58,14 @@ def read_ticket(query: TicketQuery, actor: Actor) -> TicketView:
     Status closed: raise ValueError containing 'closed'. Do not return it.
     Otherwise return a TicketView. open and resolved are allowed.
     """
-    raise NotImplementedError
+    if not may_read(actor):
+        raise PermissionError("not authorized")
+    status = TICKETS.get((actor.tenant, query.ticket_id))
+    if status is None:
+        raise LookupError("not found")
+    if status == "closed":
+        raise ValueError("closed")
+    return TicketView(ticket_id=query.ticket_id, status=status)
 
 
 def allowed_tools(actor: Actor) -> list[str]:
@@ -68,18 +75,26 @@ def allowed_tools(actor: Actor) -> list[str]:
     get_ticket requires tickets:read.
     read_refund_policy requires policy:read.
     """
-    raise NotImplementedError
+    tools = ["add"]
+    if may_read(actor):
+        tools.append("get_ticket")
+    if READ_POLICY in actor.grants:
+        tools.append("read_refund_policy")
+    return sorted(tools)
 
 
 def refund_policy() -> str:
     """Return REFUND_POLICY unchanged."""
-    raise NotImplementedError
+    return REFUND_POLICY
 
 
-def build_mcp_server() -> FastMCP:
+def build_mcp_server() -> MCPServer:
     """FastMCP named Support Desk.
 
     Tool add(a, b) returns the sum.
     Resource resource://refund_policy returns refund_policy().
     """
-    raise NotImplementedError
+    server = MCPServer(name="Support Desk")
+    server.add_tool("add", lambda a, b: a + b)
+    server.add_resource("resource://refund_policy", refund_policy)
+    return server
