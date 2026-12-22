@@ -6,7 +6,7 @@ status the contract accepts, and which MCP tools each person can see.
 from dataclasses import dataclass
 from typing import Literal
 
-from mcp.server.mcpserver import MCPServer, Context
+from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -88,13 +88,17 @@ def refund_policy() -> str:
     return REFUND_POLICY
 
 
-def build_mcp_server() -> MCPServer:
+def build_mcp_server() -> FastMCP:
     """FastMCP named Support Desk.
 
     Tool add(a, b) returns the sum.
     Resource resource://refund_policy returns refund_policy().
     """
-    server = MCPServer(name="Support Desk")
-    server.add_tool("add", lambda a, b: a + b)
-    server.add_resource("resource://refund_policy", refund_policy)
+    server = FastMCP(name="Support Desk")
+
+    @server.tool()
+    def add(a: int, b: int) -> int:
+        return a + b
+
+    server.resource("resource://refund_policy")(refund_policy)
     return server
